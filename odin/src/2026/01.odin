@@ -1,104 +1,59 @@
 package main
 
 import "core:fmt"
-import "core:os"
+import "core:slice"
 import "core:strconv"
 import "core:strings"
 
+EXAMPLE :: #load("../../../inputs/2026/01_example.txt", string)
+INPUT :: #load("../../../inputs/2026/01_input.txt", string)
 
 main :: proc() {
 	fmt.println("example:")
-	solve_for_file("../../../inputs/2026/01_example.txt")
+	solve_for_file(EXAMPLE)
 	fmt.println("------")
 	fmt.println("real:")
-	solve_for_file("../../../inputs/2026/01_input.txt")
+	solve_for_file(INPUT)
 	fmt.println("------")
 }
 
-solve_for_file :: proc(path: string) {
-	nums, ok := read_lines_uint(path)
+solve_for_file :: proc(data: string) {
+	nums, ok := parse_uints(data)
 	if !ok {
 		fmt.eprintfln("read_lines_uint failed")
 		return
 	}
 	defer delete(nums)
 
-	count_dic := create_count_dic(nums[:])
-	defer delete(count_dic)
-
-	top_3 := find_top_3(count_dic)
-	fmt.println("TOP 3: ", top_3, mult_array(top_3))
-	bot_3 := find_bottom_3(count_dic)
-	fmt.println("BOTTOM 3: ", bot_3, mult_array(bot_3))
-}
-
-create_count_dic :: proc(nums: []uint) -> map[uint]uint {
-	count_dic := make(map[uint]uint)
+	counts := make(map[uint]uint)
 	for n in nums {
-		count_dic[n] += 1
+		counts[n] += 1
 	}
-	return count_dic
+	defer delete(counts)
+
+	entries, _ := slice.map_entries(counts)
+	defer delete(entries)
+	slice.sort_by(entries, proc(a, b: slice.Map_Entry(uint, uint)) -> bool {
+		return a.value > b.value
+	})
+	top := entries[:3]
+	bot := entries[len(entries) - 3:]
+
+	fmt.println("TOP 3:", prod_keys(top))
+	fmt.println("BOTTOM 3:", prod_keys(bot))
 }
 
-find_top_3 :: proc(count_dic: map[uint]uint) -> [3]uint {
-	top_3: [3]uint // the key of the top counts
-	for key, val in count_dic {
-		for i in 0 ..< 3 {
-			if val > count_dic[top_3[i]] {
-				for j := 2; j > i; j -= 1 do top_3[j] = top_3[j - 1] // shift down
-				top_3[i] = key
-				break
-			}
-		}
-	}
-	return top_3
+prod_keys :: proc(entries: []slice.Map_Entry(uint, uint)) -> uint {
+	p: uint = 1
+	for e in entries do p *= e.key
+	return p
 }
 
-find_bottom_3 :: proc(count_dic: map[uint]uint) -> [3]uint {
-	bot_3: [3]uint // the key of the bottom counts
-	for key, val in count_dic {
-		for i in 0 ..< 3 {
-			// NOTE: if the dic return 0 val, we consider this a 'no-op' so we replace this slot with our value
-			// i.e. we don't support zero value count
-			if count_dic[bot_3[i]] == 0 || val < count_dic[bot_3[i]] {
-				for j := 2; j > i; j -= 1 do bot_3[j] = bot_3[j - 1] // shift down
-				bot_3[i] = key
-				break
-			}
-		}
-	}
-	return bot_3
-}
-
-mult_array :: proc(arr: [3]uint) -> uint {
-	result: uint = 1
-	for el in arr {
-		result *= el
-	}
-	return result
-}
-
-
-read_lines_uint :: proc(filepath: string) -> ([dynamic]uint, bool) {
-	data, err := os.read_entire_file(filepath, context.allocator)
-	if err != nil {
-		fmt.eprintfln("Failed to read file: %s", filepath)
-		return nil, false
-	}
-	defer delete(data, context.allocator)
-
-	nums: [dynamic]uint
-
-	it := string(data)
+parse_uints :: proc(s: string) -> (nums: [dynamic]uint, ok: bool) {
+	defer if !ok do delete(nums)
+	it := s
 	for line in strings.split_lines_iterator(&it) {
-		clean_line := strings.trim_right(line, "\r")
-		n, ok := strconv.parse_uint(clean_line)
-		if !ok {
-			fmt.eprintfln("Failed to parse sting to int: %s", clean_line)
-			delete(nums)
-			return nil, false
-		}
-		append(&nums, n)
+		append(&nums, strconv.parse_uint(line) or_return)
 	}
 	return nums, true
 }
