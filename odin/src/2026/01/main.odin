@@ -5,8 +5,8 @@ import "core:slice"
 import "core:strconv"
 import "core:strings"
 
-EXAMPLE :: #load("../../../inputs/2026/01_example.txt", string)
-INPUT :: #load("../../../inputs/2026/01_input.txt", string)
+EXAMPLE :: #load("../../../../inputs/2026/01_example.txt", string)
+INPUT :: #load("../../../../inputs/2026/01_input.txt", string)
 
 main :: proc() {
 	fmt.println("example:")
